@@ -4,6 +4,13 @@ export const P1_STOCK_USB = Object.freeze({ usbVendorId: 0x1d6b, usbProductId: 0
 // Skyzone SteadyDigital stock Sirius serial (vs the P1's 0x0101); same Artosyn
 // bootloader HID (P1_HID_FILTER) and v2 layout after the reboot packet.
 export const STEADYDIGITAL_STOCK_USB = Object.freeze({ usbVendorId: 0x1d6b, usbProductId: 0x0210 });
+// HGLRC Draco GND stock Sirius serial: the same Artosyn composite gadget as
+// the SteadyDigital's (1d6b:0210), the same reboot packet and the same v2
+// bootloader layout - its U-Boot answers the 16-byte reads and 15-byte write
+// frames of the standard v2 loader (verified on hardware, 2026-12-14: magic,
+// dispatch table, callback arming and the crc32 command), with its own
+// fingerprint hashes in its recovery manifest.
+export const DRACO_STOCK_USB = Object.freeze({ usbVendorId: 0x1d6b, usbProductId: 0x0210 });
 export const P1_HID_FILTER = Object.freeze({ vendorId: 0x1d6b, productId: 0x0100, usagePage: 0xff00, usage: 1 });
 const MAGIC = Uint8Array.of(4, 85, 255, 170, 65, 82, 84, 79);
 // writeChunk: data bytes per write frame. shortCommands: U-Boot commands of at
@@ -75,6 +82,10 @@ export const P1_GND_RAM_FILES = Object.freeze({ 'kernel.img': [0x24400000, 62914
 // Same RAM destinations; only the DTB file name differs for the SteadyDigital.
 export const STEADYDIGITAL_RAM_FILES = Object.freeze({ 'kernel.img': [0x24400000, 6291456],
   'skyzone-steadydigital.dtb': [0x22080000, 65536], 'recovery-initrd.img': [0x26000000, 65536] });
+// The Draco GND: same RAM destinations and v2 layout, only the DTB file name
+// differs; its recovery manifest carries its own bootloader fingerprint hashes.
+export const DRACO_RAM_FILES = Object.freeze({ 'kernel.img': [0x24400000, 6291456],
+  'hglrc-draco.dtb': [0x22080000, 65536], 'recovery-initrd.img': [0x26000000, 65536] });
 const equal = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 export const sha256 = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((n) => n.toString(16).padStart(2, '0')).join('');
 function cancelled(signal) { if (signal?.aborted) throw new Error('Preparation cancelled. Power-cycle the P1 before reconnecting.'); }
@@ -101,6 +112,7 @@ export async function enterStockBootloader(port, usb, label, { signal } = {}) {
 }
 export const enterP1Bootloader = (port, options) => enterStockBootloader(port, P1_STOCK_USB, 'P1', options);
 export const enterSteadyDigitalBootloader = (port, options) => enterStockBootloader(port, STEADYDIGITAL_STOCK_USB, 'SteadyDigital', options);
+export const enterDracoBootloader = (port, options) => enterStockBootloader(port, DRACO_STOCK_USB, 'Draco', options);
 export function p1Frame(kind, body, first = 4) {
   if (![4, 5, 6].includes(kind) || body.length > 960) throw new Error('Invalid P1 RAM command.');
   const p = new Uint8Array(48 + body.length), v = new DataView(p.buffer);
